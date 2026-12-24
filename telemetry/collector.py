@@ -17,7 +17,8 @@ from . import line, settings
 from .registers import COUNT, decode
 
 log = logging.getLogger(__name__)
-PERIOD = 1.0
+PERIOD = 1.0  # s
+RETRY = 2.0   # s
 KEEP = 6 * 3600 * 4  # cuatro horas de lecturas de las seis estaciones
 
 
@@ -45,22 +46,28 @@ class Outbox:
 
 
 async def poll(modbus, outbox):
-    """Una vuelta por las seis estaciones, cada segundo."""
+    """Una vuelta por las estaciones cada segundo. Si se corta, vuelve a conectar solo."""
     clock = asyncio.get_running_loop().time
     after = clock()
     while True:
-        for station in line.STATIONS:
-            try:
-                reply = await modbus.read_input_registers(0, count=COUNT, device_id=station.id)
-                if not reply.isError():
-                    outbox.put(f'{settings.TELEMETRY}/{station.id}', json.dumps(asdict(decode(reply.registers))))
-            except ModbusException as error:
-                log.warning('Modbus: %s', error)
-                break  # se cortó la conexión entera: no tiene sentido seguir preguntando
-            except ValueError as error:
-                log.warning('Estación %s: %s', station.id, error)
+        if not modbus.connected and not await modbus.connect():
+            await asyncio.sleep(RETRY)
+            continue
+        await read_all(modbus, outbox)
         after = max(after + PERIOD, clock())
         await asyncio.sleep(after - clock())
+
+
+async def read_all(modbus, outbox):
+    for station in line.STATIONS:
+        try:
+            reply = await modbus.read_input_registers(0, count=COUNT, device_id=station.id)
+            if not reply.isError():
+                outbox.put(f'{settings.TELEMETRY}/{station.id}', json.dumps(asdict(decode(reply.registers))))
+        except (ModbusException, ValueError) as error:
+            log.warning('Estación %s: %s', station.id, error)
+            if not modbus.connected:
+                return  # se cortó la conexión entera: no tiene sentido seguir preguntando
 
 
 async def publish(outbox):
@@ -72,14 +79,15 @@ async def publish(outbox):
                 await outbox.deliver(lambda topic, payload: mqtt.publish(topic, payload, qos=1))
         except aiomqtt.MqttError as error:
             log.warning('Sin MQTT, %s lecturas en espera: %s', len(outbox.messages), error)
-            await asyncio.sleep(2)
+            await asyncio.sleep(RETRY)
 
 
 async def main():
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s')
     outbox = Outbox()
-    modbus = AsyncModbusTcpClient(settings.MODBUS_HOST, port=settings.MODBUS_PORT, timeout=2, retries=1)
-    await modbus.connect()  # si no hay nadie, sigue intentando solo
+    # Reconecta `poll`: la biblioteca no reintenta la primera conexión, y las demás las espacia hasta cinco minutos
+    modbus = AsyncModbusTcpClient(
+        settings.MODBUS_HOST, port=settings.MODBUS_PORT, timeout=1, retries=0, reconnect_delay=0)
     await asyncio.gather(poll(modbus, outbox), publish(outbox))
 
 

@@ -6,29 +6,42 @@ from functools import partial
 
 import pytest
 from pymodbus.client import AsyncModbusTcpClient
+from pymodbus.exceptions import ModbusIOException
 from pymodbus.server import ModbusTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 
-from telemetry import registers, simulator
+from telemetry import collector, registers, simulator
 from telemetry.collector import Outbox, poll
 from telemetry.field import Field
 from telemetry.simulator import answer
 
 
 @pytest.fixture
-async def stations():
-    """Las seis estaciones contestando Modbus TCP en un puerto libre."""
+def port():
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
-        port = probe.getsockname()[1]
+        return probe.getsockname()[1]
+
+
+@pytest.fixture
+def field():
     field = Field(1_800_000_000_000, seed=1)
     field.advance(5)
+    return field
+
+
+def modbus_server(field, port):
+    """Las seis estaciones, contestando Modbus TCP."""
     empty = [SimData(0, values=[0] * registers.COUNT, datatype=DataType.REGISTERS)]
     devices = [SimDevice(id=n, simdata=empty, action=partial(answer, field, n)) for n in field.rtus]
-    server = ModbusTcpServer(devices, address=('127.0.0.1', port))
+    return ModbusTcpServer(devices, address=('127.0.0.1', port))
+
+
+@pytest.fixture
+async def stations(field, port):
+    server = modbus_server(field, port)
     await server.serve_forever(background=True)
-    client = AsyncModbusTcpClient('127.0.0.1', port=port, timeout=2, retries=0)
-    await client.connect()
+    client = AsyncModbusTcpClient('127.0.0.1', port=port, timeout=2, retries=0, reconnect_delay=0)
     yield field, client
     client.close()
     await server.shutdown()
@@ -53,10 +66,25 @@ async def test_lo_que_mide_la_estacion_llega_por_modbus(stations):
 
 
 async def test_una_estacion_callada_no_frena_a_las_demas(stations):
+    """La pasarela avisa que la radio no contesta."""
     field, client = stations
     field.command('fault', station=3, fault='offline')
     messages = await collect(client, 0.6)
     assert [topic[-1] for topic, _ in messages] == ['1', '2', '4', '5', '6']
+
+
+async def test_una_estacion_que_se_queda_sin_responder_tampoco(stations, monkeypatch):
+    """La pasarela no avisa nada y vence el plazo."""
+    _, client = stations
+    read = client.read_input_registers
+
+    async def silent(*args, device_id, **options):
+        if device_id == 3:
+            raise ModbusIOException('Venció el plazo')
+        return await read(*args, device_id=device_id, **options)
+
+    monkeypatch.setattr(client, 'read_input_registers', silent)
+    assert [topic[-1] for topic, _ in await collect(client, 0.6)] == ['1', '2', '4', '5', '6']
 
 
 async def test_si_la_maquina_se_suspende_el_campo_sigue_en_hora(monkeypatch):
@@ -85,6 +113,25 @@ async def test_una_estacion_que_contesta_cualquier_cosa_no_frena_a_las_demas(sta
 
     monkeypatch.setattr(client, 'read_input_registers', half)
     assert [topic[-1] for topic, _ in await collect(client, 0.6)] == ['1', '2', '4', '5', '6']
+
+
+async def test_espera_a_las_estaciones_y_reconecta_solo(field, port, monkeypatch):
+    monkeypatch.setattr(collector, 'RETRY', 0.05)
+    monkeypatch.setattr(collector, 'PERIOD', 0.05)
+    client = AsyncModbusTcpClient('127.0.0.1', port=port, timeout=1, retries=0, reconnect_delay=0)
+    outbox = Outbox()
+    task = asyncio.create_task(poll(client, outbox))
+    for _ in range(2):  # la primera vez todavía no arrancaron; la segunda, se reiniciaron
+        await asyncio.sleep(0.2)
+        assert not outbox.messages
+        server = modbus_server(field, port)
+        await server.serve_forever(background=True)
+        await asyncio.sleep(0.5)
+        assert len(outbox.messages) > 6
+        await server.shutdown()
+        await asyncio.sleep(0.1)
+        outbox.messages.clear()
+    task.cancel()
 
 
 async def test_lo_que_no_se_pudo_mandar_sale_despues_y_en_orden():
