@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: pruebas
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:pruebas@localhost/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      - name: Estilo del código
+        run: uv run ruff check .
+      - name: Pruebas
+        run: uv run pytest
+
+  sistema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Levantar todo con Docker Compose
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Abrir una fuga, cortar el enlace y reiniciar el servidor
+        run: uv run --locked pytest tests/test_system.py
+        env:
+          SYSTEM_URL: http://localhost:8000
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 80
+
+  demo:
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Armar la demo
+        working-directory: demo
+        run: npm ci && npm run build
+      - name: Probarla en un navegador
+        working-directory: demo
+        run: npm test
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  publicar:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [demo, sistema]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - id: publicar
+        uses: actions/deploy-pages@v5

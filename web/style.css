@@ -1,0 +1,106 @@
+/* Gris a propósito: en una sala de control el color se reserva para lo que está mal. */
+@font-face { font-family: B612; src: url(fonts/b612-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: B612; src: url(fonts/b612-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+    --ground: #c5cbcd;
+    --light: #dfe4e5;
+    --rule: #8d999e;
+    --soft: #4d5a60;
+    --ink: #1d262a;
+    --alarm-1: #b8141f;
+    --alarm-2: #e8820c;
+    --alarm-3: #f2cd2e;
+    --left: 8.25rem;   /* donde empieza y termina el dibujo: la tabla de abajo se alinea con él */
+    --right: 3.5rem;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 1rem/1.45 B612, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+h1, h2, p, ol, figure, fieldset { margin: 0; padding: 0; border: 0; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+header, main, footer { max-width: 92rem; margin: 0 auto; padding: 0 1.5rem; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding-block: .75rem; }
+.name { font-weight: 700; }
+#clock { margin-right: auto; }
+fieldset { display: flex; align-items: center; }
+legend { float: left; margin-right: .6rem; padding: 0; color: var(--soft); font-size: .875rem; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span { display: block; padding: .3rem .7rem; border: 1px solid var(--rule); margin-left: -1px; cursor: pointer; }
+fieldset input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--light); }
+fieldset input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+button, select, input { font: inherit; color: inherit; min-height: 2.25rem; border: 1px solid var(--rule); border-radius: 2px; background: var(--light); padding: .3rem .8rem; }
+select, #place { padding-inline: .5rem; }
+button { cursor: pointer; }
+button:hover { border-color: var(--ink); }
+#language { background: none; border-color: transparent; text-decoration: underline; padding-inline: 0; }
+
+.reading { min-height: 5.6rem; padding-top: .5rem; }
+h1 { font-size: clamp(1.35rem, 1rem + 1.5vw, 2.1rem); line-height: 1.2; font-weight: 700; text-wrap: balance; }
+#detail { margin-top: .35rem; color: var(--soft); }
+
+.controls { display: flex; flex-wrap: wrap; gap: .6rem 2rem; padding: .75rem 0; font-size: .9375rem; }
+.controls > * { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+#open { min-width: 8rem; }
+#cause { min-width: 6.2rem; }
+#pump { min-width: 10.2rem; }
+#valve { min-width: 10.2rem; }
+
+figure { position: relative; }
+#profile { display: block; width: 100%; height: 30rem; cursor: crosshair; touch-action: manipulation; }
+#hint { position: absolute; top: 1.9rem; padding: .15rem .5rem; background: var(--ink); color: var(--light); font-size: .8125rem; white-space: nowrap; pointer-events: none; }
+figcaption { padding: .75rem 0 0 var(--left); color: var(--soft); font-size: .875rem; max-width: 64rem; }
+
+/* La "guitarra": en un plano de perfil, la tabla que va debajo del dibujo */
+#readings, #readings tbody { display: block; }
+#readings tr { display: block; position: relative; height: 1.75rem; border-top: 1px solid var(--rule); }
+#readings tr:last-child { border-bottom: 1px solid var(--rule); }
+#readings th { position: absolute; left: 0; font-weight: 400; font-size: .8125rem; line-height: 1.75rem; color: var(--soft); }
+#readings td { position: absolute; left: calc(var(--left) + (100% - var(--left) - var(--right)) * var(--at)); transform: translateX(-50%); padding: 0; line-height: 1.75rem; white-space: nowrap; }
+#readings button { min-height: 0; padding: 0 .3rem; border: 0; background: none; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; line-height: inherit; }
+#readings button[aria-pressed=true] { background: var(--ink); color: var(--light); text-decoration: none; }
+#readings .pressure td { font-size: 1.125rem; font-weight: 700; }
+#readings .bad { font-size: .8125rem; font-weight: 400; background: var(--alarm-2); color: #000; padding: 0 .35rem; line-height: 1.35rem; margin-top: .2rem; }
+
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 2rem 3rem; padding: 2.25rem 0; }
+h2 { font-size: 1.0625rem; }
+.note { color: var(--soft); font-size: .875rem; }
+.panels canvas { display: block; width: 100%; height: 11rem; margin-top: .5rem; }
+
+#alarms { list-style: none; margin-top: .5rem; }
+#alarms li { display: grid; grid-template-columns: 2rem 1fr auto; align-items: center; gap: .15rem .7rem; padding: .5rem 0; border-top: 1px solid var(--rule); }
+#alarms time { grid-column: 2; color: var(--soft); font-size: .8125rem; }
+#alarms button, #alarms .state { grid-row: 1 / span 2; grid-column: 3; font-size: .875rem; }
+#alarms .cleared strong { font-weight: 400; }
+.priority { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; font-size: .875rem; font-weight: 700; flex: none; }
+.p1 { background: var(--alarm-1); color: #fff; }
+.p2 { background: var(--alarm-2); color: #000; clip-path: polygon(50% 0, 100% 100%, 0 100%); padding-top: .45em; width: 2em; height: 1.8em; }
+.p3 { background: var(--alarm-3); color: #000; border-radius: 50%; }
+#alarms .priority { justify-self: center; }
+h1 .priority { font-size: .72em; margin-right: .5em; vertical-align: .14em; }
+
+footer { padding-block: 0 2rem; color: var(--soft); font-size: .875rem; }
+
+@media (max-width: 46rem) {
+    :root { --left: 1.9rem; --right: 1.9rem; }
+    header, main, footer { padding-inline: .75rem; }
+    main { display: flex; flex-direction: column; }
+    figure { order: 1; }
+    .controls { order: 2; padding-top: 1.5rem; }
+    .panels { order: 3; }
+    #profile { height: 24rem; }
+    .reading { min-height: 9rem; }
+    #readings .station td { font-size: .75rem; }
+    #readings { font-size: .8125rem; }
+    #readings tr { height: 2.9rem; }
+    #readings th { line-height: 1.4rem; }
+    #readings td { top: 1.25rem; line-height: 1.5rem; }
+    #readings .pressure td { font-size: .9375rem; }
+    #readings td.edge-left { transform: none; margin-left: calc(var(--left) * -1); }
+    #readings td.edge-right { transform: translateX(-100%); margin-left: var(--right); }
+    figcaption { padding-left: 0; }
+}

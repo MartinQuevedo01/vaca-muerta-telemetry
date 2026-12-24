@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ducto Norte: telemetría y detección de fugas</title>
+    <meta name="description" content="Un oleoducto simulado de 120 km con sensores, alarmas y detección de fugas. Abrile una fuga y mirá si el sistema la encuentra.">
+    <meta name="theme-color" content="#c5cbcd">
+    <link rel="icon" href="icon.svg">
+    <link rel="preload" href="fonts/b612-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="main.js"></script>
+</head>
+<body>
+    <header>
+        <p class="name">Ducto Norte</p>
+        <p id="clock"></p>
+        <fieldset id="speed" hidden>
+            <legend data-text="speed"></legend>
+            <label><input type="radio" name="speed" value="1"><span>1×</span></label>
+            <label><input type="radio" name="speed" value="10" checked><span>10×</span></label>
+            <label><input type="radio" name="speed" value="60"><span>60×</span></label>
+        </fieldset>
+        <button type="button" id="language" lang="en">English</button>
+    </header>
+
+    <main>
+        <section class="reading" aria-live="polite">
+            <h1><span id="mark" class="priority p1" hidden>1</span><span id="headline">Cargando el ducto…</span></h1>
+            <p id="detail"></p>
+        </section>
+
+        <div class="controls" id="controls" hidden>
+            <form id="leak">
+                <label><span data-text="hole"></span>
+                    <select id="size"><option value="6">6 mm</option><option value="10">10 mm</option><option value="15" selected>15 mm</option><option value="25">25 mm</option></select></label>
+                <label><span data-text="at"></span> <input id="place" value="63+500" size="7" inputmode="decimal" autocomplete="off"></label>
+                <button id="open"></button>
+            </form>
+            <div>
+                <button type="button" id="pump"></button>
+                <button type="button" id="valve"></button>
+            </div>
+            <form id="fault">
+                <label><span data-text="fault"></span>
+                    <select id="fault-station"></select></label>
+                <select id="fault-kind"></select>
+                <button id="cause"></button>
+            </form>
+        </div>
+
+        <figure>
+            <canvas id="profile"></canvas>
+            <p id="hint" hidden></p>
+            <table role="table" id="readings"></table>
+            <figcaption data-text="caption"></figcaption>
+        </figure>
+
+        <div class="panels">
+            <section>
+                <h2 data-text="alarms"></h2>
+                <ol id="alarms"></ol>
+                <p id="no-alarms" data-text="noAlarms"></p>
+            </section>
+            <section>
+                <h2 data-text="balance"></h2>
+                <p class="note" id="balance-note"></p>
+                <canvas id="balance" role="img"></canvas>
+            </section>
+            <section>
+                <h2 id="trend-title"></h2>
+                <p class="note" data-text="trendNote"></p>
+                <canvas id="trend" role="img"></canvas>
+            </section>
+        </div>
+    </main>
+
+    <footer>
+        <p><span data-text="about"></span> <a href="https://github.com/MartinQuevedo01/vaca-muerta-telemetry" data-text="code"></a></p>
+    </footer>
+</body>
+</html>

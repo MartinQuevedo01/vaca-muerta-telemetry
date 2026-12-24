@@ -1,0 +1,6 @@
+*
+!pyproject.toml
+!uv.lock
+!telemetry
+!web
+**/__pycache__

@@ -1,0 +1,67 @@
+# El sistema completo: docker compose up --build, y el tablero queda en http://localhost:8000
+#
+#   simulator ──Modbus TCP──> collector ──MQTT──> mqtt ──> server ──> postgres
+
+x-app: &app
+  build: .
+  image: vaca-muerta-telemetry
+  restart: unless-stopped
+  environment:
+    MQTT_HOST: mqtt
+    MODBUS_HOST: simulator
+    DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-telemetry}@postgres/telemetry
+    KEEP_DAYS: ${KEEP_DAYS:-90}
+
+services:
+  # En un ducto de verdad, acá irían las estaciones
+  simulator:
+    <<: *app
+    command: python -m telemetry.simulator
+    depends_on:
+      mqtt: { condition: service_healthy }
+
+  collector:
+    <<: *app
+    command: python -m telemetry.collector
+    depends_on:
+      mqtt: { condition: service_healthy }
+
+  server:
+    <<: *app
+    ports:
+      - "127.0.0.1:${PORT:-8000}:8000"  # sin usuarios ni HTTPS: solo para esta máquina
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 12
+    depends_on:
+      mqtt: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    volumes:
+      - ./deploy/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt:/mosquitto/data
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/broker/uptime", "-C", "1", "-W", "3"]
+      interval: 5s
+      retries: 12
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: telemetry
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-telemetry}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "telemetry"]
+      interval: 5s
+      retries: 12
+
+volumes:
+  mqtt:
+  postgres:
