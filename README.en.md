@@ -27,12 +27,12 @@ uv run python -m telemetry.evaluate
 
 | Hole | Loss | Found within an hour | First alert | Located | Location error | Confirmed by balance |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6 mm | 5 m³/h (0.9%) | 77% | 31 min | 4% | 200 m | 31 min |
-| 8 mm | 10 m³/h (1.6%) | 100% | 22 s | 65% | 100 m | 13 min |
-| 10 mm | 15 m³/h (2.5%) | 100% | 19 s | 99% | 100 m | 7 min |
-| 12 mm | 21 m³/h (3.6%) | 100% | 18 s | 100% | 50 m | 5 min |
-| 15 mm | 34 m³/h (5.6%) | 100% | 19 s | 100% | 50 m | 3 min |
-| 25 mm | 89 m³/h (14.8%) | 100% | 18 s | 100% | 100 m | 63 s |
+| 6 mm | 5 m³/h (0.9%) | 77% | 31 min | 4% | 200 m | 31 min |
+| 8 mm | 10 m³/h (1.6%) | 100% | 22 s | 65% | 100 m | 13 min |
+| 10 mm | 15 m³/h (2.5%) | 100% | 19 s | 99% | 100 m | 7 min |
+| 12 mm | 21 m³/h (3.6%) | 100% | 18 s | 100% | 50 m | 5 min |
+| 15 mm | 34 m³/h (5.6%) | 100% | 19 s | 100% | 50 m | 3 min |
+| 25 mm | 89 m³/h (14.8%) | 100% | 18 s | 100% | 100 m | 63 s |
 
 These are medians. There were no false alarms. With holes of 10 mm or more, 95% of the leaks were located to within 400 meters.
 
@@ -41,10 +41,10 @@ The simulated sensors have noise, bias and clocks that don't quite agree, but a 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    E["Stations<br>(simulated)"] -- Modbus TCP --> C[Collector]
+flowchart TB
+    E["Stations (simulated)"] -- Modbus TCP --> C[Collector]
     C -- MQTT --> B[Mosquitto]
-    B -- MQTT --> S["Control center<br>(FastAPI)"]
+    B -- MQTT --> S["Control center (FastAPI)"]
     S --> P[(PostgreSQL)]
     S -- WebSocket --> T[Dashboard]
 ```

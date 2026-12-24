@@ -27,12 +27,12 @@ uv run python -m telemetry.evaluate
 
 | Agujero | Pierde | La encuentra en una hora | Primer aviso | La ubica | Error de ubicación | El balance la confirma |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6 mm | 5 m³/h (0,9 %) | 77 % | 31 min | 4 % | 200 m | 31 min |
-| 8 mm | 10 m³/h (1,6 %) | 100 % | 22 s | 65 % | 100 m | 13 min |
-| 10 mm | 15 m³/h (2,5 %) | 100 % | 19 s | 99 % | 100 m | 7 min |
-| 12 mm | 21 m³/h (3,6 %) | 100 % | 18 s | 100 % | 50 m | 5 min |
-| 15 mm | 34 m³/h (5,6 %) | 100 % | 19 s | 100 % | 50 m | 3 min |
-| 25 mm | 89 m³/h (14,8 %) | 100 % | 18 s | 100 % | 100 m | 63 s |
+| 6 mm | 5 m³/h (0,9 %) | 77 % | 31 min | 4 % | 200 m | 31 min |
+| 8 mm | 10 m³/h (1,6 %) | 100 % | 22 s | 65 % | 100 m | 13 min |
+| 10 mm | 15 m³/h (2,5 %) | 100 % | 19 s | 99 % | 100 m | 7 min |
+| 12 mm | 21 m³/h (3,6 %) | 100 % | 18 s | 100 % | 50 m | 5 min |
+| 15 mm | 34 m³/h (5,6 %) | 100 % | 19 s | 100 % | 50 m | 3 min |
+| 25 mm | 89 m³/h (14,8 %) | 100 % | 18 s | 100 % | 100 m | 63 s |
 
 Son medianas. No hubo ningún aviso de más. Con agujeros de 10 mm o más, el 95 % de las fugas quedó ubicado a 400 metros o menos.
 
@@ -41,10 +41,10 @@ Los sensores simulados tienen ruido, desvíos y relojes que no coinciden del tod
 ## Arquitectura
 
 ```mermaid
-flowchart LR
-    E["Estaciones<br>(simuladas)"] -- Modbus TCP --> C[Colector]
+flowchart TB
+    E["Estaciones (simuladas)"] -- Modbus TCP --> C[Colector]
     C -- MQTT --> B[Mosquitto]
-    B -- MQTT --> S["Centro de control<br>(FastAPI)"]
+    B -- MQTT --> S["Centro de control (FastAPI)"]
     S --> P[(PostgreSQL)]
     S -- WebSocket --> T[Tablero]
 ```
